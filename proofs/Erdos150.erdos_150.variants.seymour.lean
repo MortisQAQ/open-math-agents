@@ -17,31 +17,27 @@ theorem OMA.solution : type_of% @Erdos150.erdos_150.variants.seymour := by
     fromRel fun a b => ∃ (i : Fin m) (k : ℕ), k < 4 ∧ a = p i k ∧ b = p i (k + 1)
   let T (f : Fin m → Fin 3) : Set (Fin (3 * m + 2)) :=
     Set.range fun i => p i ((f i).1 + 1)
-  have hp_eq {i i' : Fin m} {k k' : ℕ} (hk' : 1 ≤ k' ∧ k' ≤ 3) (h : p i k = p i' k') :
-      i = i' ∧ k = k' := by
-    have h := congrArg Fin.val h
-    dsimp [p] at h; split_ifs at h <;> omega
-  have hmem (f : Fin m → Fin 3) (i : Fin m) (k : ℕ) : p i k ∈ T f ↔ k = (f i).1 + 1 :=
-    ⟨fun ⟨i', hi'⟩ => by obtain ⟨rfl, rfl⟩ := hp_eq (by omega) hi'.symm; rfl,
-     fun h => ⟨i, h ▸ rfl⟩⟩
+  have peq {i j : Fin m} {a b : ℕ} : p i a = p j b ↔
+      (a = 0 ∧ b = 0) ∨ (3 < a ∧ 3 < b) ∨ (i = j ∧ a = b) := by
+    simp only [p, Fin.ext_iff]; split_ifs <;> omega
+  have ends (i : Fin m) (k : ℕ) : (p i k = L ↔ k = 0) ∧ (p i k = R ↔ 3 < k) := by
+    constructor <;> simp only [p, L, R, Fin.ext_iff] <;> split_ifs <;> omega
+  have hmem (f : Fin m → Fin 3) (i : Fin m) (k : ℕ) : p i k ∈ T f ↔ k = (f i).1 + 1 := by
+    change (∃ j, p j _ = p i k) ↔ _
+    simp only [peq]
+    grind
   have hLR {f} : L ∉ T f ∧ R ∉ T f := by
-    constructor <;> rintro ⟨i, h⟩ <;> have := congrArg Fin.val h <;> dsimp [p, L, R] at this <;>
-      split_ifs at this <;> omega
-  have hadj (i : Fin m) (k : ℕ) (hk : k < 4) : G.Adj (p i k) (p i (k + 1)) :=
-    ⟨fun h => by
-      have := congrArg Fin.val h
-      dsimp [p] at this; split_ifs at this <;> omega,
-     Or.inl ⟨i, k, hk, rfl, rfl⟩⟩
+    constructor <;> rintro ⟨i,h⟩ <;> grind
+  have hadj (i : Fin m) (k : ℕ) (hk : k < 4) : G.Adj (p i k) (p i (k+1)) :=
+    ⟨by rw [ne_eq,peq]; omega, Or.inl ⟨i,k,hk,rfl,rfl⟩⟩
   have hcut (f : Fin m → Fin 3) : Erdos150.IsMinimalCut G (T f) := by
     refine ⟨fun hcon => ?_, fun S hS => ?_⟩
-    · let left (v : Fin (3 * m + 2)) : Prop :=
-        v.1 = 3 * m ∨ ∃ (i : Fin m) (k : ℕ), k ≤ (f i).1 ∧ v = p i k
-      have hleft (i : Fin m) (k : ℕ) : left (p i k) ↔ k ≤ (f i).1 := by
-        refine ⟨?_, fun hk => Or.inr ⟨i, k, hk, rfl⟩⟩
-        rintro (h | ⟨i', _ | k', hk', h⟩)
-        · dsimp [p] at h; split_ifs at h <;> omega
-        · have h := congrArg Fin.val h; dsimp [p] at h; split_ifs at h <;> omega
-        · obtain ⟨rfl, rfl⟩ := hp_eq (by omega) h; exact hk'
+    · let left (v : Fin (3*m+2)) := v = L ∨ ∃ i k, k ≤ (f i).val ∧ v = p i k
+      have hleft (i : Fin m) (k : ℕ) : left (p i k) ↔ k ≤ (f i).val := by
+        simp only [left,(ends i k).1,peq]
+        constructor
+        · grind
+        · exact fun hk => Or.inr ⟨i,k,hk,Or.inr (Or.inr ⟨rfl,rfl⟩)⟩
       have hwalk {u v : ↥(T f)ᶜ} (w : (G.induce (T f)ᶜ).Walk u v) : left u.1 → left v.1 := by
         induction w with
         | nil => exact id
@@ -50,10 +46,9 @@ theorem OMA.solution : type_of% @Erdos150.erdos_150.variants.seymour := by
           rcases h.2 with ⟨i, k, -, rfl, rfl⟩ | ⟨i, k, -, rfl, rfl⟩ <;>
             refine fun h => ih ?_ <;> simp only [hleft, hmem, Set.mem_compl_iff] at ha hb h ⊢ <;> omega
       obtain ⟨w⟩ := hcon ⟨L, hLR.1⟩ ⟨R, hLR.2⟩
-      rcases hwalk w (Or.inl rfl) with h | ⟨i, k, hk, h⟩
-      · dsimp [R] at h; omega
-      · have h := congrArg Fin.val h
-        dsimp [p, R] at h; split_ifs at h <;> omega
+      rcases hwalk w (Or.inl rfl) with e | ⟨i,k,hk,e⟩
+      · exact (show R ≠ L by simp [R,L,Fin.ext_iff]) e
+      · have := (ends i k).2.mp e.symm; omega
     · have hL : L ∉ S := fun h => hLR.1 (hS.1 h)
       have hR : R ∉ S := fun h => hLR.2 (hS.1 h)
       have hfree (i : Fin m) (k : ℕ) (hk : k ≠ (f i).1 + 1) : p i k ∉ S :=
